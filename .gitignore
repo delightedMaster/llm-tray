@@ -1,0 +1,21 @@
+# Logs
+*.log
+*.log.*
+server.log
+tray.log
+
+# Calibration data
+calibration.json
+
+# Local custom models & binaries
+*.gguf
+*.bin
+llama-server.exe
+models/
+bin/
+
+# OS / Editor files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
