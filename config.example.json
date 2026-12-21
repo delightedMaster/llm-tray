@@ -1,10 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "serverExe": "../llama-server.exe",
+  "engine": "basalt",
+  "basaltExe": "../basalt/bin/basalt.exe",
+  "llamaExe": "../llama-server.exe",
   "iconPath": "assets/llama.ico",
   "host": "127.0.0.1",
   "port": 8080,
-  "defaultProfile": "chat",
+  "defaultProfile": "basalt-512k",
   "common": {
     "loadMode": "mlock",
     "flashAttention": "on",
@@ -12,40 +14,47 @@
     "cacheTypeV": "q8_0",
     "outputTokens": 4096,
     "parallel": 1,
-    "startupTimeoutSeconds": 120
+    "startupTimeoutSeconds": 180
+  },
+  "basaltCommon": {
+    "maxRunning": 1,
+    "kv": "nvfp4",
+    "kvResident": 20480,
+    "pleIo": "direct",
+    "drafter": "mtp",
+    "ramReserveMiB": 4096,
+    "temperature": 0.8,
+    "topP": 0.95,
+    "topK": 20,
+    "minP": 0
   },
   "profiles": {
-    "chat": {
-      "displayName": "💬 General Chat (32k / Low VRAM)",
+    "basalt-512k": {
+      "displayName": "⚡ Basalt Qwen4 512K (Low Think)",
+      "engine": "basalt",
+      "model": "models/Qwen4-35B-A3B.basalt",
+      "alias": "qwen4-35b",
+      "contextSize": 524288,
+      "fallbackContexts": [262144, 131072],
+      "reasoningEffort": "low"
+    },
+    "basalt-512k-high": {
+      "displayName": "🧠 Basalt Qwen4 512K (High Think)",
+      "engine": "basalt",
+      "model": "models/Qwen4-35B-A3B.basalt",
+      "alias": "qwen4-35b",
+      "contextSize": 524288,
+      "fallbackContexts": [262144, 131072],
+      "reasoningEffort": "high",
+      "temperature": 0.6
+    },
+    "llama-chat": {
+      "displayName": "🦙 llama.cpp Chat (32K)",
+      "engine": "llama",
       "model": "models/my-model-Q4_K_M.gguf",
+      "alias": "local-llama",
       "contextSize": 32768,
-      "defaultGpuLayers": 999,
-      "fallbackContexts": [24576, 16384, 8192],
-      "gpuLayerCandidates": [999, 24, 16],
-      "alias": "chat-model"
-    },
-    "coding": {
-      "displayName": "💻 Coding & Long Context (128k)",
-      "model": "models/my-coder-model-Q4_K_M.gguf",
-      "contextSize": 131072,
-      "defaultGpuLayers": 999,
-      "batchSize": 1024,
-      "ubatchSize": 512,
-      "kvUnified": true,
-      "reasoning": "on",
-      "fallbackContexts": [98304, 65536, 32768],
-      "gpuLayerCandidates": [999, 999, 999],
-      "alias": "coding-model"
-    },
-    "vision": {
-      "displayName": "👁️ Vision Mode (Multimodal)",
-      "model": "models/my-vision-model-Q4_K_M.gguf",
-      "mmproj": "models/mmproj-f16.gguf",
-      "contextSize": 32768,
-      "defaultGpuLayers": 999,
-      "imageMinTokens": 1024,
-      "fallbackContexts": [24576, 16384, 8192],
-      "alias": "vision-model"
+      "defaultGpuLayers": 999
     }
   },
   "logging": {

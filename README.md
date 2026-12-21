@@ -1,11 +1,13 @@
-# 🦙 LlamaTray
+# LLM-Tray
 
-> **Ultra-lightweight, zero-dependency Windows system tray companion for [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`.**  
-> *专为 Windows 与 llama.cpp 设计的极简、零依赖系统托盘管家。*
+> **Ultra-lightweight, zero-dependency Windows system tray companion for [Basalt](https://github.com/jesdga95/basalt) and [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`).**  
+> *专为 Windows 与 Basalt / llama.cpp 打造的极简、零依赖系统托盘管家。*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2B%20%2F%2011-blue.svg)](https://microsoft.com/windows)
 [![No External Runtime](https://img.shields.io/badge/Dependencies-Zero%20(Pure%20PowerShell%20%2B%20WinForms)-green.svg)](#features)
+
+*(Previously `llama-tray` — existing `llama-tray.ps1` calls and `llama.cpp` configs remain fully supported.)*
 
 ---
 
@@ -14,131 +16,90 @@
 ---
 
 <a name="english"></a>
-## ✨ Features
+## Features
 
-- ⚡ **Zero External Dependencies**: Powered entirely by built-in Windows PowerShell (5.1+) and .NET WinForms. No Electron, Python, Node, or third-party runtimes required.
-- 🎯 **Direct `llama-server` Control**: Unleash raw `llama.cpp` performance with full access to advanced engine flags (`--load-mode mlock`, `--flash-attn`, `--n-cpu-moe`, `--kv-unified`, `--cache-type-k/v`).
-- 🚀 **One-Click Profile Switching**: Define preset profiles in `config.json` (e.g., *Daily Chat*, *128k Coding*, *Multimodal Vision*, *MoE Offloading*) and switch seamlessly from the right-click tray menu.
-- 🛡️ **Fail-Safe & Smart Memory Management**:
-  - Automatic memory locking (`mlock`) validation to prevent Windows paging models into slow virtual memory.
-  - Automatic graceful fallback for GPU layers and context sizes when VRAM is tight.
-  - Smart socket cleanup (`Wait-PortReleased`) avoiding port conflicts during rapid mode transitions.
-- 🎨 **Customizable Tray Icon**: Use the default bundled llama icon or specify your own `.ico` file in `config.json`.
-- ⚡ **Windows Startup Integration**: Toggle autostart on boot with a single click from the tray menu.
-- 🌐 **Instant Web UI Access**: Double-click the tray icon or desktop shortcut to jump straight to `http://127.0.0.1:8080` in your default browser.
+- **Zero External Dependencies**: Built purely on Windows PowerShell 5.1+ and .NET WinForms.
+- **Dual-Engine Support (`basalt` & `llama`)**: Set `"engine"` globally or per profile so a single tray menu can switch seamlessly between `.basalt` packs (Blackwell / NVFP4 / STQ) and `.gguf` models (`llama-server`).
+- **Clean Process-Tree Exit**: Terminates the full spawned process tree (`cmd` → `basalt.exe` → `python` → CUDA engine) so exiting the tray or switching profiles frees **100% of VRAM, RAM, and port**.
+- **Engine-Aware Health Polling**: Reads Basalt's `/health` JSON (`loaded` / `loading` / `percent`) and displays live load progress in the tray tooltip; stays compatible with `llama-server`'s HTTP 200 `/health`.
+- **One-Click Profile Switching & Auto-Fallback**: Switch between context sizes, reasoning efforts (`none` / `low` / `high` / `xhigh`), drafters (`mtp` / `dflash2`), or backends right from the tray menu.
+- **Combined Log Capture**: Captures both `basalt serve` stdout/stderr and `llama-server` logs into rotating `server.log`, with separate `tray.log`.
+- **Instant Web UI & Autostart**: Double-click the tray icon to open the Web UI, toggle Windows startup from the menu, and keep using `llama-tray.ps1` via the compatibility shim.
 
 ---
 
-## 📦 Quick Start
+## Quick Start
 
-### 1. Download & Place Files
-Clone or download this repository:
-```bash
-git clone https://github.com/delightedMaster/llama-tray.git
-```
-Place `llama-tray` in your `llama.cpp` folder, or point `serverExe` in `config.json` to your `llama-server.exe`.
+1. Place this folder next to your Basalt or `llama.cpp` directory (or set absolute paths in `config.json`).
+2. Copy `config.example.json` to `config.json` and edit `basaltExe` / `llamaExe` and `profiles`.
+3. Double-click **`start-tray.cmd`** (or **`start-tray.vbs`**) to run silently in the background.
+4. Right-click the tray icon to switch profiles, view logs, stop the server, or **Exit LLM-Tray & Stop Server** (releases GPU memory immediately).
 
-### 2. Configure Your Models
-Copy `config.example.json` to `config.json` (or edit `config.json` directly):
-```json
-{
-  "serverExe": "../llama-server.exe",
-  "iconPath": "assets/llama.ico",
-  "port": 8080,
-  "defaultProfile": "chat",
-  "profiles": {
-    "chat": {
-      "displayName": "💬 General Chat (32k / Low VRAM)",
-      "model": "models/my-model-Q4_K_M.gguf",
-      "contextSize": 32768,
-      "defaultGpuLayers": 999
-    },
-    "vision": {
-      "displayName": "👁️ Vision Mode (Multimodal)",
-      "model": "models/my-vision-model-Q4_K_M.gguf",
-      "mmproj": "models/mmproj-f16.gguf",
-      "contextSize": 32768,
-      "defaultGpuLayers": 999
-    }
-  }
-}
+### Headless Self-Test
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\llm-tray.ps1 -SelfTest
 ```
 
-### 3. Launch LlamaTray
-- Double-click **`start-tray.vbs`** or **`start-tray.cmd`** to run silently in the background.
-- Look for the llama icon in your Windows System Tray (bottom-right taskbar area).
-- Double-click the icon or visit `http://127.0.0.1:8080` to start chatting!
+Starts the default profile, waits for health, runs a tiny `/v1/chat/completions` check, terminates the entire process tree, and verifies the port is released.
 
 ---
 
-## ⚙️ Configuration Reference (`config.json`)
+## Configuration Reference (`config.json`)
 
 | Option | Type | Description |
 | :--- | :--- | :--- |
-| `serverExe` | `string` | Path to `llama-server.exe` (relative or absolute). Auto-detects if omitted. |
-| `iconPath` | `string` | Custom `.ico` path. Falls back to `assets/llama.ico` if missing. |
-| `host` | `string` | Listening address (default: `"127.0.0.1"` or `"0.0.0.0"`). |
-| `port` | `number` | Port for the OpenAI-compatible HTTP API and Web UI (default: `8080`). |
-| `defaultProfile` | `string` | The profile key to activate automatically on startup. |
-| `common` | `object` | Global defaults for engine flags (`loadMode`, `flashAttention`, `cacheTypeK`, `outputTokens`, etc.). |
-| `profiles` | `object` | Key-value dictionary of named model profiles. |
-
-### Profile Options
-
-Each profile under `profiles` supports:
-- `displayName`: Menu label shown in the tray context menu.
-- `model`: Path to model `.gguf`.
-- `mmproj`: Path to multimodal projector `.gguf` (optional).
-- `contextSize`: Maximum context length (`-c`).
-- `defaultGpuLayers`: Number of offloaded GPU layers (`-ngl`).
-- `cpuMoeLayers`: Number of MoE layers assigned to CPU (`--n-cpu-moe`).
-- `reasoning`: Enable reasoning tokens (`"on"` / `"off"`).
-- `batchSize` / `ubatchSize`: Batching parameters (`--batch-size`, `--ubatch-size`).
-- `kvUnified`: Enable unified KV memory (`--kv-unified`).
-- `fallbackContexts`: Array of fallback context sizes if memory limit is hit.
-- `gpuLayerCandidates`: Array of fallback GPU layers for automatic recovery.
-- `extraArgs`: Array of arbitrary custom flags passed directly to `llama-server`.
+| `engine` | `string` | Default backend: `"basalt"` or `"llama"` (auto-inferred from `.basalt` if omitted). |
+| `basaltExe` | `string` | Path to `basalt.exe`. Auto-detects if omitted. |
+| `llamaExe` / `serverExe` | `string` | Path to `llama-server.exe`. Auto-detects if omitted. |
+| `host` / `port` | `string` / `number` | Listen address & port (default `127.0.0.1:8080`). |
+| `defaultProfile` | `string` | Profile launched automatically on startup. |
+| `basaltCommon` | `object` | Shared defaults for Basalt profiles (`maxRunning`, `kv`, `kvResident`, `pleIo`, `drafter`, `reasoningEffort`, `ramReserveMiB`, `vramReserveMiB`, `vision`, `temperature`, `topP`, `topK`, `minP`). |
+| `common` | `object` | Shared defaults for `llama.cpp` profiles (`loadMode`, `flashAttention`, `cacheTypeK/V`, `outputTokens`, `parallel`, `startupTimeoutSeconds`). |
+| `profiles` | `object` | Named profiles; each profile can override `engine`, `model`, `alias`, `contextSize`, `fallbackContexts`, `extraArgs`, and any engine-specific option. |
 
 ---
 
 <a name="中文说明"></a>
-## 🇨🇳 中文说明
+## 中文说明
 
-### 💡 为什么选择 LlamaTray？
+由 **`llama-tray`** 扩展而来，同时原生支持 **[Basalt](https://github.com/jesdga95/basalt)** 和 **[llama.cpp](https://github.com/ggml-org/llama.cpp)**（保留 `llama-tray.ps1` 兼容入口，旧配置无需改动）。
 
-使用官方 `llama.cpp` 原生编译版往往能获得最高的推理性能与最新的特性支持（如 MoE 架构优化、KV 缓存压缩、Flash Attention 等）。但原生的 `llama-server.exe` 只能以控制台黑框形式运行，且在长文本、编程、识图等不同模型/预设之间切换繁琐。
+### 核心亮点
 
-**LlamaTray** 是一个专为 Windows 打造的轻量级系统托盘管家：
-1. **纯原生零依赖**：基于 Windows 内置 PowerShell 5.1+ 与 .NET WinForms，免安装任何环境，解压即用。
-2. **多场景一键热切**：在托盘菜单中轻松切换日常轻量模式、128k 长文本模式、视觉模型等。
-3. **大模型专属保护**：
-   - 自动校验 `mlock` 内存锁定，防止模型被 Windows 调度进慢速虚拟内存。
-   - 具备端口释放等待机制（`Wait-PortReleased`），杜绝 Windows 网络端口滞后释放导致的切换冲突。
-   - 显存超限自动回退重试机制。
-4. **个性化定制**：支持自定义托盘图标（`.ico` 文件）与开机自启动。
+1. **双引擎混用**：同一个托盘菜单里可同时配置 `basalt`（`.basalt`）和 `llama`（`.gguf`）预设，一键切换不同上下文、思考等级（`none`/`low`/`high`）或草稿器（`mtp`/`dflash2`）。
+2. **彻底退出不残留显存**：针对 `basalt.exe serve` 会拉起 Python 服务 + CUDA 推理子进程的特点，实现了 `Stop-ProcessTree` 进程树递归清理 + 端口释放等待，退出托盘时 100% 释放显存、内存与端口。
+3. **精准健康检测与进度显示**：解析 Basalt `/health` 返回的 `loaded` / `percent` 字段，加载期间在托盘悬浮提示中显示状态，不会误判提前就绪。
+4. **纯原生零依赖**：仅依赖 Windows 内置 PowerShell 5.1+ 和 .NET WinForms，无需额外运行时。
 
----
-
-## 🛠️ 项目结构
+### 项目结构
 
 ```text
-llama-tray/
-├── assets/
-│   └── llama.ico          # 默认托盘图标
+llm-tray/
+├── assets/llama.ico                 # 默认托盘图标
 ├── scripts/
-│   ├── create-desktop-shortcut.ps1  # 一键创建桌面快捷方式
+│   ├── create-desktop-shortcut.ps1  # 创建桌面快捷方式 (LLM-Tray.lnk)
 │   └── toggle-autostart.ps1         # 切换开机自启动
-├── llama-tray.ps1         # 托盘主程序（PowerShell）
-├── start-tray.vbs         # 静默后台启动器
-├── start-tray.cmd         # 双击启动脚本
-├── config.example.json    # 配置模板
-├── config.json            # 运行时配置文件
-├── LICENSE                # MIT 许可证
+├── llm-tray.ps1                     # 托盘主程序（Basalt + llama.cpp 双引擎）
+├── llama-tray.ps1                   # 兼容转发入口
+├── start-tray.vbs                   # 静默后台启动器
+├── start-tray.cmd                   # 双击启动脚本
+├── config.example.json              # 双引擎配置模板
+├── config.json                      # 本地运行时配置
+├── LICENSE                          # MIT 许可证
 └── README.md
 ```
 
+### 快速开始
+
+```powershell
+git clone https://github.com/delightedMaster/llm-tray.git
+```
+
+复制 `config.example.json` 为 `config.json`（首次启动也会自动复制），配置好 `basaltExe` / `llamaExe` 和模型路径后双击 `start-tray.cmd` 即可。
+
 ---
 
-## 📄 License
+## License
 
 Distributed under the **MIT License**. See [LICENSE](LICENSE) for more information.

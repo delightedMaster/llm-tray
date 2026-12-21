@@ -4,13 +4,17 @@
 server.log
 tray.log
 
-# Calibration data
+# Local configs & state
+config.json
 calibration.json
+*.state.json
 
 # Local custom models & binaries
 *.gguf
+*.basalt
 *.bin
 llama-server.exe
+basalt.exe
 models/
 bin/
 
